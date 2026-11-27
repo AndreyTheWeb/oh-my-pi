@@ -1,5 +1,6 @@
 import { providerEntry } from "../compat/providers";
 import { CHARM_HYPER_API_BASE_URL, normalizeCharmHyperBaseUrl } from "../wire/charm-hyper";
+import { normalizeCloudRuBaseUrl } from "../wire/cloud-ru";
 import { CODEX_BASE_URL } from "../wire/codex";
 import { getCodexClientVersion } from "../wire/codex-version";
 import { CURSOR_DEFAULT_BASE_URL } from "../wire/cursor";
@@ -85,6 +86,8 @@ export function getDefaultModelDiscoveryBaseUrl(providerId: string): string | un
 	switch (providerId) {
 		case "charm-hyper":
 			return CHARM_HYPER_API_BASE_URL;
+		case "cloud-ru":
+			return normalizeCloudRuBaseUrl(Bun.env.CLOUD_RU_BASE_URL);
 		case "meta":
 		case "muse-code":
 			return "https://api.meta.ai/v1";
@@ -201,6 +204,13 @@ export function resolveModelCacheProviderId(providerId: string, options: ModelCa
 			// raw configured value while `charmHyperModelManagerOptions` passes a
 			// `/v1`-suffixed one; both must land on one namespace.
 			return `charm-hyper:models-v1:${Bun.hash(normalizeCharmHyperBaseUrl(options.baseUrl)).toString(36)}`;
+		}
+		case "cloud-ru": {
+			// Cloud.ru Foundation Models serves a public `/v1/models` catalog; scope
+			// by normalized endpoint only so keyless startup cache lookups and keyed
+			// discovery writes share one namespace while honoring CLOUD_RU_BASE_URL.
+			const baseUrl = normalizeCloudRuBaseUrl(options.baseUrl ?? Bun.env.CLOUD_RU_BASE_URL);
+			return `cloud-ru:models-v1:${Bun.hash(baseUrl).toString(36)}`;
 		}
 		case "kimi-code":
 		case "kimi-code-global": {

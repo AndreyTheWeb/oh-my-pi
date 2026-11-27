@@ -48,6 +48,7 @@ import { discoveryFetch, isAnthropicOAuthToken, isRecord, toBoolean, toNumber, t
 import { ALIBABA_TOKEN_PLAN_BASE_URL, parseAlibabaTokenPlanCredential } from "../wire/alibaba-token-plan";
 import { parseOtariCredential } from "../wire/otari";
 import { normalizeCharmHyperBaseUrl } from "../wire/charm-hyper";
+import { normalizeCloudRuBaseUrl } from "../wire/cloud-ru";
 import { CLINEPASS_API_BASE_URL, clinePassClientHeaders } from "../wire/cline-pass";
 import { CLOUDFLARE_AI_GATEWAY_COMPAT_BASE_URL } from "../wire/cloudflare-ai-gateway";
 import { coreWeaveProjectHeaders } from "../wire/coreweave";
@@ -9027,5 +9028,94 @@ export function arkaneCloudModelManagerOptions(config?: ModelManagerConfig): Mod
 					fetch: config?.fetch,
 				}),
 		}),
+	};
+}
+
+// ---------------------------------------------------------------------------
+// Cloud.ru Foundation Models
+// ---------------------------------------------------------------------------
+
+/**
+ * Cloud.ru Foundation Models discovery configuration: optional API key,
+ * base-URL override (`CLOUD_RU_BASE_URL` fallback), and fetch implementation.
+ */
+export interface CloudRuModelManagerConfig {
+	apiKey?: string;
+	baseUrl?: string;
+	fetch?: FetchImpl;
+}
+
+const CLOUD_RU_CHAT_ENDPOINT_PATH = "/v1/chat/completions";
+
+function isCloudRuChatModel(entry: OpenAICompatibleModelRecord, modelId: string): boolean {
+	const metadata = isRecord(entry.metadata) ? entry.metadata : undefined;
+	if (typeof metadata?.type === "string" && metadata.type !== "llm") {
+		return false;
+	}
+	if (Array.isArray(metadata?.endpoints) && metadata.endpoints.length > 0) {
+		const servesChat = metadata.endpoints.some(
+			endpoint => isRecord(endpoint) && endpoint.path === CLOUD_RU_CHAT_ENDPOINT_PATH,
+		);
+		if (!servesChat) return false;
+	}
+	if (
+		Array.isArray(metadata?.output_modalities) &&
+		metadata.output_modalities.length > 0 &&
+		!metadata.output_modalities.includes("text")
+	) {
+		return false;
+	}
+	return !isExcludedModel("cloud-ru", modelId);
+}
+
+/**
+ * Cloud.ru Foundation Models (`https://foundation-models.api.cloud.ru/v1`).
+ *
+ * `GET /v1/models` is public and publishes `context_length` / `max_model_len`,
+ * `function_calling`, `reasoning`, and `metadata` (`name`, `type`, `endpoints`,
+ * `input_modalities`, `output_modalities`, `is_billable`). Token rates in
+ * `metadata.prompt_tokens_cost` / `generated_tokens_cost` are denominated in
+ * RUB rather than USD, so non-free rows leave USD `cost` at zero with
+ * `pricingStatus: "unknown"`.
+ */
+export function cloudRuModelManagerOptions(
+	config?: CloudRuModelManagerConfig,
+): ModelManagerOptions<"openai-completions"> {
+	const baseUrl = normalizeCloudRuBaseUrl(config?.baseUrl ?? Bun.env.CLOUD_RU_BASE_URL);
+	return {
+		providerId: "cloud-ru",
+		cacheProviderId: resolveModelCacheProviderId("cloud-ru", { baseUrl }),
+		dynamicModelsAuthoritative: true,
+		dynamicInputAuthoritative: true,
+		dynamicReasoningAuthoritative: true,
+		fetchDynamicModels: () =>
+			fetchOpenAICompatibleModels({
+				api: "openai-completions",
+				provider: "cloud-ru",
+				baseUrl,
+				apiKey: config?.apiKey,
+				filterModel: (entry, model) => isCloudRuChatModel(entry, model.id),
+				mapModel: (
+					entry: OpenAICompatibleModelRecord,
+					defaults: ModelSpec<"openai-completions">,
+				): ModelSpec<"openai-completions"> => {
+					const metadata = isRecord(entry.metadata) ? entry.metadata : undefined;
+					return {
+						...defaults,
+						name: toModelName(metadata?.name ?? entry.name, defaults.name),
+						reasoning: entry.reasoning === true,
+						...(entry.function_calling === false ? { supportsTools: false } : {}),
+						input: toInputCapabilities(metadata?.input_modalities ?? entry.input_modalities),
+						cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+						pricingStatus: metadata?.is_billable === false ? "free" : "unknown",
+						contextWindow: toPositiveNumber(entry.context_length ?? entry.max_model_len, defaults.contextWindow),
+						maxTokens: toPositiveNumber(
+							entry.max_output_tokens ?? entry.max_completion_tokens,
+							defaults.maxTokens,
+						),
+					};
+				},
+				fetch: config?.fetch,
+			}),
 	};
 }

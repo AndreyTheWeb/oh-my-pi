@@ -1,0 +1,22 @@
+// Cloud.ru Foundation Models authentication: service API keys (Key Secret)
+// issued under AI Factory -> Foundation Models -> API keys (or service
+// accounts) in console.cloud.ru, sent as `Authorization: Bearer <key>`.
+// Docs: https://cloud.ru/docs/foundation-models/ug/topics/quickstart
+//
+// Validation uses `/v1/chat/completions` rather than `/v1/models` because
+// `GET /v1/models` is public and answers 200 even with an invalid bearer
+// (verified 2026-11-27). Chat completions rejects a bad key secret with 400
+// `{"code":"InvalidArgument","message":"invalid api key secret"}` (classified
+// as AuthFailed); `optional=#true trust-forbidden=#true` still lets valid keys
+// restricted to specific models pass when they lack access to the probe model.
+auth "cloud-ru" {
+	name "Cloud.ru"
+	login "api-key" {
+		auth-url "https://console.cloud.ru"
+		instructions "Open AI Factory -> Foundation Models -> API keys in the Cloud.ru console, create a service key, and copy its Key Secret"
+		// Cloud.ru Key Secrets are unprefixed opaque strings (no `sk-` prefix).
+		prompt "Paste your Cloud.ru API key" placeholder="..."
+		normalize "strip-bearer"
+		validate "chat-completions" label="Cloud.ru" base-url="https://foundation-models.api.cloud.ru/v1" model="ai-sage/GigaChat3-10B-A1.8B" optional=#true trust-forbidden=#true
+	}
+}

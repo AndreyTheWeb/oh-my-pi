@@ -120,6 +120,7 @@ The variables below supply credentials after runtime/config overrides and stored
 | `baseten`                        | `BASETEN_API_KEY`                                                                   |
 | `bedrock-mantle`                 | `AWS_BEARER_TOKEN_BEDROCK` or the AWS credential chain (SigV4)                      |
 | `chutes`                         | `CHUTES_API_KEY`                                                                    |
+| `cloud-ru`                       | `CLOUD_RU_API_KEY`; optional `CLOUD_RU_BASE_URL` for custom/proxy endpoints         |
 | `commandcode`                    | `COMMAND_CODE_API_KEY`, then `COMMANDCODE_API_KEY`                                  |
 | `coralbricks`                    | `CORAL_API_KEY`, then `CORALBRICKS_API_KEY`                                         |
 | `deepinfra`                      | `DEEPINFRA_API_KEY`                                                                 |

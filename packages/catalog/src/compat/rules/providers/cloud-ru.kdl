@@ -1,0 +1,30 @@
+// Cloud.ru Foundation Models (foundation-models.api.cloud.ru/v1): OpenAI-compatible
+// inference gateway on Cloud.ru Evolution serving internal (GigaChat, Qwen,
+// DeepSeek, MiniMax, Kimi, GLM, GPT-OSS) and external frontier models.
+// Docs: https://cloud.ru/docs/foundation-models/ug/topics/quickstart
+//
+// `GET /v1/models` is public and publishes each row's context window, tool and
+// reasoning flags, modalities, and serving endpoints, so runtime discovery is
+// authoritative and no rows are frozen into models.json.
+provider "cloud-ru" {
+	default-model "ai-sage/GigaChat3-10B-A1.8B"
+	env "CLOUD_RU_API_KEY"
+	base-url "https://foundation-models.api.cloud.ru/v1" {
+		env "CLOUD_RU_BASE_URL"
+	}
+	allow-unauthenticated #true
+	dynamic-models-authoritative #true
+	skip-cross-provider-reference-fills #true
+
+	// OpenAI-compatible vLLM and gateway endpoints behind Cloud.ru Foundation
+	// Models take standard `system` messages and `max_tokens` (quickstart doc).
+	supports-developer-role #false
+	supports-store #false
+	max-tokens-field "max_tokens"
+	// Keep Qwen and other open-weight lineages off DashScope's `enable_thinking`
+	// body field, and omit `reasoning_effort` because `/v1/models` publishes
+	// boolean `reasoning` without an effort vocabulary.
+	thinking-format "openai"
+	supports-reasoning-effort #false
+	reasoning-content-field "reasoning_content"
+}
